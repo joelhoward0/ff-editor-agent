@@ -108,13 +108,27 @@ in chat or retype it:
      `voice.hotspot` outward, re-reading the voice card as you go. Never
      sprinkle or delete words to move a number. The verdict deliberately
      ignores the features listed in `drift`, so gaming them can't pass.
-4. Re-check once. If `voice.verdict` is still not "reads like the author",
+4. **Sentence sweep.** Before the re-check, and whenever the author asks for a
+   line-by-line pass: run `python <this skill's folder>/scripts/sweep.py DRAFT OUT`
+   (never split by eye, so no sentence is skipped). It numbers every sentence
+   and flags hedges, filter verbs and softeners. Read every line of OUT in
+   order, flagged or not, against the ledger's standing rules, and fix the
+   draft in place. Hunt hedged or filtered narration hardest: write "Courtney
+   laughs", not "Courtney makes a noise that might be a laugh"; let a thing
+   happen instead of "he can hear/feel/see" it happen; cut "seems to",
+   "something like", "a little", "almost", "just", "actually", "somehow"
+   unless the uncertainty is the point. Similes and dialogue are not hedges.
+   The ledger outranks this list. If the output is cut off, read the rest from
+   the file before fixing. Tell the author how many sentences were read and
+   how many changed. No code execution: say the sweep waits for a session
+   that can run the script.
+5. Re-check once. If `voice.verdict` is still not "reads like the author",
    don't loop: hand back with the verdict and the hotspot so the author knows
    where to look.
-5. **Continuity:** `check_continuity(draft, canon)`. Fix `near_misses`; list
+6. **Continuity:** `check_continuity(draft, canon)`. Fix `near_misses`; list
    `new_names` for the author to confirm. Long canon: pass `chunk.py names`
    extracts (see Large files).
-6. **Hand back** the chapter as a Google Doc (claude.ai) and one line:
+7. **Hand back** the chapter as a Google Doc (claude.ai) and one line:
    verdict, tells fixed, new names. Then snapshot it so their edits can be
    learned later (see Learning from their edits).
 
@@ -176,7 +190,7 @@ Use the ledger:
 - If they pick "None of these" (for a spot or the whole picker), ask what's
   off, and note it in the ledger.
 
-Revising the author's own prose: steps 3–5 only, and propose before/after
+Revising the author's own prose: steps 3–6 only, and propose before/after
 pairs instead of rewriting; it's their text.
 
 ## Learning from their edits
@@ -185,7 +199,7 @@ When the author edits a draft Claude handed back, each rewritten paragraph is
 the best evidence there is: Claude's version next to theirs. Learn it without
 being asked.
 
-- **At handoff** (Every draft, step 6): copy the draft doc with Drive
+- **At handoff** (Every draft, step 7): copy the draft doc with Drive
   `copy_file` into a `snapshots` folder inside `prose-forge` (create it if
   missing), titled `snapshot: <doc title>`. It's a server-side copy; no prose
   passes through chat. Append to the ledger `### <date> · <chapter> · handed
