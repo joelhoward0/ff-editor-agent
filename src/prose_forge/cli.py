@@ -325,6 +325,81 @@ def eval_run(k: int = typer.Option(10, "--k", help="Paragraphs per side.")) -> N
         raise typer.Exit(EXIT_GATE_FAIL)
 
 
+train_app = typer.Typer(help="LoRA voice training (needs: uv sync --group train).")
+app.add_typer(train_app, name="train")
+
+
+@train_app.command("env")
+def train_env() -> None:
+    """Report Python, PyTorch, CUDA and GPU."""
+    from .train.env import report
+
+    info = report()
+    for key, value in info.items():
+        console.print(f"  {key}: {value}")
+    if not info["cuda"]:
+        console.print("[red]PyTorch does not see a CUDA GPU.[/red]")
+        raise typer.Exit(EXIT_GATE_FAIL)
+
+
+@train_app.command("smoke")
+def train_smoke(
+    model: str = typer.Option(None, "--model", help="HF model id (default: ~1.5B instruct)."),
+    tokens: int = typer.Option(50, "--tokens"),
+) -> None:
+    """Load a small instruct model on the GPU and generate a few tokens."""
+    from .train.env import SMOKE_MODEL, smoke
+
+    result = smoke(model or SMOKE_MODEL, tokens)
+    text = result.pop("text")
+    for key, value in result.items():
+        console.print(f"  {key}: {value}")
+    console.print(f"[dim]{text}[/dim]")
+
+
+@train_app.command("prep")
+def train_prep() -> None:
+    """Cut raw/ exports into single-author chapters in corpus/ (train.prep in config.yaml)."""
+    from .train.prep import prep
+
+    summary = prep()
+    console.print(f"  chapters written: {summary['chapters']}")
+    console.print(f"  sections excluded: {summary['excluded_sections']}")
+    for s in summary["stray_headings"]:
+        console.print(f"  [yellow]ignored heading[/yellow] {s}")
+
+
+@train_app.command("inventory")
+def train_inventory(
+    model: str = typer.Option(None, "--model", help="Tokenizer (default: smoke-test model)."),
+    write_split: bool = typer.Option(False, "--write-split", help="Save the split as approved."),
+) -> None:
+    """Count chapters, words, tokens and scenes; propose a split."""
+    import json
+
+    from .train.env import SMOKE_MODEL
+    from .train.inventory import INVENTORY_PATH, SPLIT_PATH, hf_token_counter, inventory
+
+    result = inventory(hf_token_counter(model or SMOKE_MODEL))
+    console.print_json(json.dumps(result))
+    console.print(f"[dim]per-chapter rows: {INVENTORY_PATH}[/dim]")
+    if write_split:
+        ids = {k: v["ids"] for k, v in result["split"].items()}
+        SPLIT_PATH.write_text(json.dumps(ids, indent=1))
+        console.print(f"split written: {SPLIT_PATH}")
+
+
+@train_app.command("dataset")
+def train_dataset(
+    context_words: int = typer.Option(800, "--context-words"),
+) -> None:
+    """Build data/sft_{train,val,test}.jsonl from data/split.json."""
+    from .train.dataset import build
+
+    for name, info in build(context_words).items():
+        console.print(f"  {name}: {info}")
+
+
 @app.command()
 def status() -> None:
     """Config summary, asset freshness, active runs, last eval."""
