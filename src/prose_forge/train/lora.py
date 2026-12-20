@@ -14,7 +14,7 @@ from .model import load, render
 
 DEFAULTS = {
     "max_len": 3584, "r": 16, "alpha": 32, "dropout": 0.05, "lr": 2e-4, "epochs": 2,
-    "grad_accum": 16, "warmup_ratio": 0.05, "seed": 0,
+    "grad_accum": 16, "warmup_ratio": 0.05, "save_steps": 5, "seed": 0,
     "targets": ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"],
 }
 
@@ -55,6 +55,7 @@ def collate(tok):
 def fit(run: dict) -> dict:
     from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
     from transformers import Trainer, TrainingArguments
+    from transformers.trainer_utils import get_last_checkpoint
 
     from .evaluate import evaluate
 
@@ -82,11 +83,15 @@ def fit(run: dict) -> dict:
             lr_scheduler_type="cosine", warmup_steps=int(cfg["warmup_ratio"] * steps), bf16=True,
             optim="paged_adamw_8bit", gradient_checkpointing=True,
             gradient_checkpointing_kwargs={"use_reentrant": False},
-            eval_strategy="epoch", save_strategy="no", logging_steps=5, report_to=[],
+            eval_strategy="epoch", save_strategy="steps", save_steps=cfg["save_steps"],
+            save_total_limit=2, logging_steps=5, report_to=[],
             seed=cfg["seed"], remove_unused_columns=False),
         train_dataset=train, eval_dataset=data("val"), data_collator=collate(tok),
     )
-    train_loss = trainer.train().training_loss
+    # Interrupt any time; rerunning the same command resumes from the last checkpoint.
+    ckpts = out / "checkpoints"
+    last = get_last_checkpoint(str(ckpts)) if ckpts.is_dir() else None
+    train_loss = trainer.train(resume_from_checkpoint=last).training_loss
     eval_loss = trainer.evaluate()["eval_loss"]
     model.save_pretrained(out)
     tok.save_pretrained(out)
