@@ -1,6 +1,7 @@
 # --- private prose: never committed (root-anchored; tests/fixtures stay tracked) ---
 /corpus/
 /runs/
+/adapters/
 /manuscript/
 /data/*
 !/data/.gitkeep

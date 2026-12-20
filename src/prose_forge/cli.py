@@ -400,6 +400,26 @@ def train_dataset(
         console.print(f"  {name}: {info}")
 
 
+@train_app.command("eval")
+def train_eval(run: str = typer.Argument(..., help="Run config (YAML).")) -> None:
+    """Generate held-out continuations and score them with voice.py -> data/results.csv."""
+    from .train.evaluate import evaluate
+    from .train.model import load_run
+
+    for kind, row in evaluate(load_run(run)).items():
+        console.print(f"  {kind}: {row}")
+
+
+@train_app.command("fit")
+def train_fit(run: str = typer.Argument(..., help="Run config (YAML).")) -> None:
+    """QLoRA-train an adapter, then evaluate it -> adapters/<run>/, data/results.csv."""
+    from .train.lora import fit
+    from .train.model import load_run
+
+    for kind, row in fit(load_run(run)).items():
+        console.print(f"  {kind}: {row}")
+
+
 @app.command()
 def status() -> None:
     """Config summary, asset freshness, active runs, last eval."""
