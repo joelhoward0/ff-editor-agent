@@ -19,6 +19,11 @@ DEFAULTS = {
 }
 
 
+def target_regex(targets: list[str]) -> str:
+    """LoRA on language layers only: multimodal bases (Gemma 4) reuse q_proj etc. in encoders."""
+    return rf"^(?!.*(vision|audio)).*\.({'|'.join(targets)})$"
+
+
 def encode(tok, messages: list[dict], max_len: int) -> dict:
     """input_ids with labels masked (-100) over the prompt; truncates the prompt's left side."""
     prompt = tok(render(tok, messages, True), add_special_tokens=False)["input_ids"]
@@ -60,7 +65,7 @@ def fit(run: dict) -> dict:
     model = prepare_model_for_kbit_training(model, use_gradient_checkpointing=True)
     model = get_peft_model(model, LoraConfig(
         r=cfg["r"], lora_alpha=cfg["alpha"], lora_dropout=cfg["dropout"],
-        target_modules=cfg["targets"], task_type="CAUSAL_LM"))
+        target_modules=target_regex(cfg["targets"]), task_type="CAUSAL_LM"))
 
     def data(split: str) -> list[dict]:
         rows = Path(f"data/sft_{split}.jsonl").open(encoding="utf-8")
