@@ -615,6 +615,19 @@ wheels = [
 ]
 
 [[package]]
+name = "liger-kernel"
+version = "0.8.7"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "torch" },
+    { name = "triton" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/8b/6c/546eeabdcb8ae4f4f5e9486a2fabe72444c30d59ceb59b14e989523fa838/liger_kernel-0.8.7.tar.gz", hash = "sha256:ba7ade2545fd3d0b99a34dfee05f0878653cf49b5c88b62cae3601035245c313", size = 6910794, upload-time = "2026-12-16T17:53:34.022Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/9c/2e/102eefe6c85b92b54e40771efc6a3dc501a4ef0456554d9f6a79eb3e8696/liger_kernel-0.8.7-py3-none-any.whl", hash = "sha256:2948150687e9525420bb2bff81a26732e7b41f86979d501141a5092491cedbdc", size = 939967, upload-time = "2026-12-16T17:53:32.733Z" },
+]
+
+[[package]]
 name = "markdown-it-py"
 version = "4.2.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1195,6 +1208,7 @@ dev = [
 train = [
     { name = "bitsandbytes" },
     { name = "datasets" },
+    { name = "liger-kernel" },
     { name = "peft" },
     { name = "torch" },
     { name = "transformers" },
@@ -1221,6 +1235,7 @@ dev = [
 train = [
     { name = "bitsandbytes", specifier = ">=0.45" },
     { name = "datasets", specifier = ">=3.0" },
+    { name = "liger-kernel", specifier = ">=0.8.7" },
     { name = "peft", specifier = ">=0.13" },
     { name = "torch", specifier = ">=2.5" },
     { name = "transformers", specifier = ">=4.56" },

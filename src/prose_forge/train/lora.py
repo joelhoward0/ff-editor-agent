@@ -14,7 +14,7 @@ from .model import load, render
 
 DEFAULTS = {
     "max_len": 3584, "r": 16, "alpha": 32, "dropout": 0.05, "lr": 2e-4, "epochs": 2,
-    "grad_accum": 16, "warmup_ratio": 0.05, "save_steps": 5, "seed": 0,
+    "grad_accum": 16, "warmup_ratio": 0.05, "save_steps": 5, "seed": 0, "fused_loss": True,
     "targets": ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"],
 }
 
@@ -52,8 +52,26 @@ def collate(tok):
     return fn
 
 
+def fused_loss(model, batch: dict, num_items: int | None = None):
+    """Causal-LM loss without materializing (tokens x vocab) logits: Liger's fused linear CE.
+
+    Big vocabularies (Gemma: 262k) make the logits alone several GB at 3k tokens.
+    """
+    from liger_kernel.transformers import LigerFusedLinearCrossEntropyLoss
+
+    base = model.get_base_model() if hasattr(model, "get_base_model") else model
+    h = base.model(input_ids=batch["input_ids"],
+                   attention_mask=batch["attention_mask"]).last_hidden_state[:, :-1]
+    labels = batch["labels"][:, 1:].reshape(-1).to(h.device)
+    softcap = getattr(base.config.get_text_config(), "final_logit_softcapping", None)
+    loss_fn = LigerFusedLinearCrossEntropyLoss(
+        softcap=softcap, reduction="sum" if num_items else "mean")
+    loss = loss_fn(base.lm_head.weight, h.reshape(-1, h.shape[-1]), labels)
+    return loss / num_items if num_items else loss
+
+
 def fit(run: dict) -> dict:
-    from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
+    from peft import LoraConfig, get_peft_model
     from transformers import Trainer, TrainingArguments
     from transformers.trainer_utils import get_last_checkpoint
 
@@ -63,7 +81,10 @@ def fit(run: dict) -> dict:
     out = Path("adapters") / run["name"]
     model, tok = load(run["base_model"])
     tok.padding_side = "right"
-    model = prepare_model_for_kbit_training(model, use_gradient_checkpointing=True)
+    # Not peft's prepare_model_for_kbit_training: it upcasts every unquantized weight to fp32,
+    # which doubles a big embedding/lm_head (Gemma: 2 GB -> 4 GB) and makes fp32 logits.
+    model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+    model.enable_input_require_grads()
     model = get_peft_model(model, LoraConfig(
         r=cfg["r"], lora_alpha=cfg["alpha"], lora_dropout=cfg["dropout"],
         target_modules=target_regex(cfg["targets"]), task_type="CAUSAL_LM"))
@@ -72,9 +93,14 @@ def fit(run: dict) -> dict:
         rows = Path(f"data/sft_{split}.jsonl").open(encoding="utf-8")
         return [encode(tok, json.loads(line)["messages"], cfg["max_len"]) for line in rows]
 
+    class FusedLossTrainer(Trainer):
+        def compute_loss(self, model, inputs, return_outputs=False, num_items_in_batch=None):
+            loss = fused_loss(model, inputs, num_items_in_batch)
+            return (loss, {"loss": loss}) if return_outputs else loss
+
     train = data("train")
     steps = math.ceil(len(train) / cfg["grad_accum"] * cfg["epochs"])
-    trainer = Trainer(
+    trainer = (FusedLossTrainer if cfg["fused_loss"] else Trainer)(
         model=model,
         args=TrainingArguments(
             output_dir=str(out / "checkpoints"), per_device_train_batch_size=1,

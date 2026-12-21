@@ -38,3 +38,27 @@ def test_target_regex_skips_encoders():
     assert not rx.fullmatch("model.vision_tower.encoder.layers.0.self_attn.q_proj")
     assert not rx.fullmatch("model.audio_tower.layers.0.self_attn.q_proj")
     assert not rx.fullmatch("model.layers.0.self_attn.q_proj_extra")
+
+
+def test_fused_loss_matches_model_loss():
+    torch = pytest.importorskip("torch")
+    pytest.importorskip("liger_kernel")
+    if not torch.cuda.is_available():
+        pytest.skip("Liger kernels need CUDA")
+    from transformers import Gemma2Config, Gemma2ForCausalLM
+
+    from prose_forge.train.lora import fused_loss
+
+    torch.manual_seed(0)
+    cfg = Gemma2Config(vocab_size=512, hidden_size=64, intermediate_size=128, num_hidden_layers=2,
+                       num_attention_heads=4, num_key_value_heads=2, head_dim=16,
+                       final_logit_softcapping=30.0)
+    model = Gemma2ForCausalLM(cfg).cuda().float()
+    ids = torch.randint(0, 512, (2, 24), device="cuda")
+    labels = ids.clone()
+    labels[:, :10] = -100
+    batch = {"input_ids": ids, "labels": labels, "attention_mask": torch.ones_like(ids)}
+    expected = model(**batch).loss
+    assert torch.allclose(fused_loss(model, batch), expected, atol=1e-4)
+    n = int((labels[:, 1:] != -100).sum())
+    assert torch.allclose(fused_loss(model, batch, n), expected, atol=1e-4)

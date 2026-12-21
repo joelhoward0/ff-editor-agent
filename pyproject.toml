@@ -28,6 +28,7 @@ train = [
     "peft>=0.13",
     "bitsandbytes>=0.45",
     "datasets>=3.0",
+    "liger-kernel>=0.8.7",
 ]
 
 [project.scripts]
