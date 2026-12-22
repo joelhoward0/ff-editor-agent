@@ -69,6 +69,7 @@ def generate(model, tok, prompts: list[str], cfg: dict) -> list[str]:
             gen = model.generate(
                 **enc,
                 max_new_tokens=cfg.get("max_new_tokens", 1024),
+                min_new_tokens=cfg.get("min_new_tokens", 0),
                 do_sample=True,
                 temperature=cfg.get("temperature", 0.8),
                 top_p=cfg.get("top_p", 0.95),
