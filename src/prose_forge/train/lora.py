@@ -24,17 +24,23 @@ def target_regex(targets: list[str]) -> str:
     return rf"^(?!.*(vision|audio)).*\.({'|'.join(targets)})$"
 
 
-def encode(tok, messages: list[dict], max_len: int) -> dict:
-    """input_ids with labels masked (-100) over the prompt; truncates the prompt's left side."""
+def encode(tok, messages: list[dict], max_len: int, ends_chapter: bool = True) -> dict:
+    """input_ids with labels masked (-100) over the prompt; truncates the prompt's left side.
+
+    Mid-chapter targets also mask their end-of-text/turn tokens: stopping at every chunk
+    boundary teaches the model to quit after a paragraph or two.
+    """
     prompt = tok(render(tok, messages, True), add_special_tokens=False)["input_ids"]
     full = tok(render(tok, messages, False), add_special_tokens=False)["input_ids"]
     assert full[: len(prompt)] == prompt, "chat template must extend the generation prompt"
     target = full[len(prompt) :]
+    stops = set() if ends_chapter else set(tok.all_special_ids)
     if len(full) > max_len:
         keep = max(0, max_len - len(target))
         prompt = prompt[len(prompt) - keep :]
     ids = (prompt + target)[:max_len]
-    return {"input_ids": ids, "labels": ([-100] * len(prompt) + target)[:max_len]}
+    labels = [-100] * len(prompt) + [-100 if t in stops else t for t in target]
+    return {"input_ids": ids, "labels": labels[:max_len]}
 
 
 def collate(tok):
@@ -90,8 +96,10 @@ def fit(run: dict) -> dict:
         target_modules=target_regex(cfg["targets"]), task_type="CAUSAL_LM"))
 
     def data(split: str) -> list[dict]:
-        rows = Path(f"data/sft_{split}.jsonl").open(encoding="utf-8")
-        return [encode(tok, json.loads(line)["messages"], cfg["max_len"]) for line in rows]
+        lines = Path(f"data/sft_{split}.jsonl").open(encoding="utf-8")
+        rows = map(json.loads, lines)
+        return [encode(tok, r["messages"], cfg["max_len"], r.get("ends_chapter", True))
+                for r in rows]
 
     class FusedLossTrainer(Trainer):
         def compute_loss(self, model, inputs, return_outputs=False, num_items_in_batch=None):

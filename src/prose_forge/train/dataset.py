@@ -1,8 +1,9 @@
 """Build chat-format SFT data from the approved split: data/sft_{train,val,test}.jsonl.
 
 Each example: the chapter so far (last ``context_words``) -> the next corpus.py
-chunk, so the adapter learns to continue in the voice. Model-agnostic: the
-trainer applies the base model's own chat template.
+chunk, so the adapter learns to continue in the voice. Only a chapter's last
+chunk is trained to stop (see lora.encode), so the model keeps writing mid-chapter.
+Model-agnostic: the trainer applies the base model's own chat template.
 """
 
 from __future__ import annotations
@@ -40,7 +41,7 @@ def chapter_examples(text: str, context_words: int = CONTEXT_WORDS) -> list[dict
             {"role": "system", "content": SYSTEM},
             {"role": "user", "content": user},
             {"role": "assistant", "content": chunk},
-        ]})
+        ], "ends_chapter": i == len(chunks) - 1})
     return out
 
 

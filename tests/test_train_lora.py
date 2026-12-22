@@ -8,6 +8,7 @@ pytest.importorskip("transformers")
 class Tok:  # minimal stand-in: one token per character, no chat template
     chat_template = None
     eos_token = "|"
+    all_special_ids = [ord("|")]
 
     def __call__(self, text, add_special_tokens=False):
         return {"input_ids": [ord(c) for c in text]}
@@ -25,6 +26,9 @@ def test_encode_masks_prompt_and_truncates_left():
     short = encode(Tok(), msgs, max_len=7)
     assert len(short["input_ids"]) == 7 and short["labels"][-4:] == target
     assert short["input_ids"][:3] == [ord(c) for c in "f\n\n"]  # prompt's left side dropped
+
+    mid = encode(Tok(), msgs, max_len=100, ends_chapter=False)  # stop token kept, not trained
+    assert mid["input_ids"] == full["input_ids"] and mid["labels"][-4:] == target[:3] + [-100]
 
 
 def test_target_regex_skips_encoders():
