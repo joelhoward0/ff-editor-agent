@@ -31,18 +31,20 @@ def tail_words(text: str, n: int) -> str:
     return cut[para + 2 :] if 0 <= para < len(cut) // 2 else cut
 
 
+def prompt_messages(chapter_so_far: str, context_words: int = CONTEXT_WORDS) -> list[dict]:
+    """The prompt the adapter is trained on (and written with): the chapter's tail."""
+    context = tail_words(chapter_so_far, context_words)
+    user = f"Continue the chapter:\n\n{context}" if context.strip() else "Begin a new chapter."
+    return [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}]
+
+
 def chapter_examples(text: str, context_words: int = CONTEXT_WORDS) -> list[dict]:
     chunks = chunk_text(text)
-    out = []
-    for i, chunk in enumerate(chunks):
-        context = tail_words("\n\n".join(chunks[:i]), context_words)
-        user = f"Continue the chapter:\n\n{context}" if context else "Begin a new chapter."
-        out.append({"messages": [
-            {"role": "system", "content": SYSTEM},
-            {"role": "user", "content": user},
-            {"role": "assistant", "content": chunk},
-        ], "ends_chapter": i == len(chunks) - 1})
-    return out
+    return [{
+        "messages": [*prompt_messages("\n\n".join(chunks[:i]), context_words),
+                     {"role": "assistant", "content": chunk}],
+        "ends_chapter": i == len(chunks) - 1,
+    } for i, chunk in enumerate(chunks)]
 
 
 def build(context_words: int = CONTEXT_WORDS) -> dict[str, dict[str, int]]:

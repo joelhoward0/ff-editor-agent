@@ -420,6 +420,31 @@ def train_fit(run: str = typer.Argument(..., help="Run config (YAML).")) -> None
         console.print(f"  {kind}: {row}")
 
 
+@train_app.command("write")
+def train_write(
+    run: str = typer.Argument(..., help="Run config (YAML) whose adapter writes."),
+    chapter: str = typer.Argument(..., help="Chapter .md, continued in place (created if new)."),
+    words: int = typer.Option(3000, "--words", "-w", help="How many new words to add."),
+) -> None:
+    """Continue a chapter in the trained voice, saving after every section."""
+    from .stats import word_count
+    from .train.model import load_run
+    from .train.write import write_chapter
+
+    def progress(section: int, so_far: int, text: str) -> None:
+        opening = text.strip().splitlines()[0][:70]
+        console.print(f"  [dim]section {section}[/dim]  +{word_count(text)} words "
+                      f"({so_far}/{words})  [italic]{opening}…[/italic]")
+
+    console.print(f"[bold]writing[/bold] ~{words} words into {chapter}")
+    r = write_chapter(chapter, load_run(run), words, on_section=progress)
+    console.print(f"[bold]done[/bold]  +{r['words_written']} words in {r['sections']} sections; "
+                  f"chapter is now {r['chapter_words']} words")
+    if r["voice_delta"] is not None:
+        console.print(f"  voice delta of the new text: {r['voice_delta']} "
+                      "(lower is closer; your held-out chapters score ~0.9)")
+
+
 @app.command()
 def status() -> None:
     """Config summary, asset freshness, active runs, last eval."""
