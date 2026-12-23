@@ -222,6 +222,18 @@ being asked.
   missing), titled `snapshot: <doc title>`. It's a server-side copy; no prose
   passes through chat. Append to the ledger `### <date> · <chapter> · handed
   back`, with the doc's ID and the snapshot's ID.
+- **One snapshot per chapter.** Each is a real file that clutters the author's
+  Drive search, so take it once, when you hand back at the end of a round of
+  changes, not after every edit. Once the new one exists and the ledger points
+  to it, trash the chapter's previous snapshot. If the author has edited since
+  that previous snapshot, learn from those edits first, before changing the
+  doc yourself (don't wait out the 24 hours below): afterwards their edits and
+  yours can't be told apart.
+- Don't make separate backup copies; the Doc's own version history covers
+  that. Copy only if the author asks for one, or to keep an alternate version
+  of the story they may go back to. Version history can't replace the snapshot
+  itself: the Drive connector can list a Doc's old versions but can't name
+  them or read their text.
 - **Learn** at the start of every draft or revision session, before reading
   the ledger, and whenever the author says "learn from my edits": for each
   `handed back` line with no later `edits` entry, get the doc's metadata.
