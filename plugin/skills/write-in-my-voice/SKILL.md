@@ -223,12 +223,23 @@ being asked.
   passes through chat. Append to the ledger `### <date> · <chapter> · handed
   back`, with the doc's ID and the snapshot's ID.
 - **One snapshot per chapter.** Each is a real file that clutters the author's
-  Drive search, so take it once, when you hand back at the end of a round of
-  changes, not after every edit. Once the new one exists and the ledger points
-  to it, trash the chapter's previous snapshot. If the author has edited since
-  that previous snapshot, learn from those edits first, before changing the
-  doc yourself (don't wait out the 24 hours below): afterwards their edits and
-  yours can't be told apart.
+  Drive search, and trashing one asks the author for permission each time. So
+  keep the one you have through small fixes, and replace it only after a
+  rewrite.
+- **Small fix** (a few lines): make the same change in both files, snapshot
+  first, with `replaceAllText` and enough text to match once. The author's own
+  edits stay the only difference between the two. Check `occurrencesChanged`
+  is 1 each time:
+  - Not 1 in the snapshot: undo it if anything changed. The author has
+    probably rewritten that text, so leave the chapter alone and treat the fix
+    as a rewrite (next point), or their version is lost before you learn it.
+  - Not 1 in the chapter: undo it in both, re-read the chapter and try again.
+    A fix that lands in only one file gets learned as the author's.
+- **Rewrite** (new or reordered scenes, many paragraphs, or a fix that won't
+  mirror): if the author has edited since the snapshot, learn from those edits
+  first, before changing the doc yourself (don't wait out the 24 hours below):
+  afterwards their edits and yours can't be told apart. When the round is
+  done, take a new snapshot, point the ledger to it, then trash the old one.
 - Don't make separate backup copies; the Doc's own version history covers
   that. Copy only if the author asks for one, or to keep an alternate version
   of the story they may go back to. Version history can't replace the snapshot
@@ -243,7 +254,8 @@ being asked.
   `python <this skill's folder>/scripts/edits.py SNAPSHOT DOC OUT.json`.
 - Sanity check first: if the result has almost no spots, or the two docs share
   a title or word count, you probably have the same version twice. Stop and
-  ask which doc is theirs.
+  ask which doc is theirs. (Not if you only mirrored small fixes since the
+  snapshot: no spots then means the author hasn't edited.)
 - Read every spot pair and the `scenes` list (scenes cut, added, moved or
   resized) before concluding anything; the counts alone say nothing. Sort what
   you find into three kinds, because each goes somewhere different:
