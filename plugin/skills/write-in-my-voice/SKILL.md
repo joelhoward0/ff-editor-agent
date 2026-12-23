@@ -132,6 +132,24 @@ in chat or retype it:
    verdict, tells fixed, new names. Then snapshot it so their edits can be
    learned later (see Learning from their edits).
 
+## Editing a chapter Doc in place
+
+When you change a chapter that is already a Google Doc (`update_doc`), new
+paragraphs must be spaced like the ones around them. Most chapter Docs make
+the gap with an **empty paragraph** between paragraphs, not with paragraph
+spacing, so a single `\n` in `replaceText` or `insertText` comes out with no
+gap.
+
+- Before the first edit, `read_doc` and look at the paragraphs around the
+  spot. If there are empty paragraphs (`"\n"` alone) between them, separate
+  every new paragraph with `\n\n`. If there are none, use one `\n`.
+- `read_file_content` hides empty paragraphs, so it can't show you this,
+  before or after. Check with `read_doc`, or a `text/plain` download compared
+  with a stretch you didn't touch.
+- After any edit that adds or removes a paragraph, check that no two text
+  paragraphs touch where the rest of the Doc has a gap, and that no double
+  gaps were left. Fix it before telling the author it's done.
+
 ## Triage before revising
 
 When the author wants to review or mark up a draft (theirs or a Claude draft
