@@ -8,6 +8,7 @@ section, so an interrupted run keeps what it wrote, and editing the file between
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from pathlib import Path
 
@@ -23,6 +24,15 @@ def adapter_path(run: dict) -> str | None:
         return run["adapter"]
     trained = Path("adapters") / run["name"]
     return str(trained) if (trained / "adapter_config.json").exists() else None
+
+
+def whole_sentences(new: str) -> str:
+    """Drop a sentence the token cap cut off: the next section starts a new paragraph."""
+    new = new.rstrip()
+    if not re.search(r"[\w,;:]$", new):
+        return new
+    done = re.match(r""".*[.!?…]["”’'*_)]*(?=\s)""", new, re.S)
+    return done[0] if done else new
 
 
 def join(text: str, new: str) -> str:
@@ -43,6 +53,7 @@ def write_chapter(path: str | Path, run: dict, words: int = 3000,
     written = 0
     while written < words:
         new = generate(model, tok, [render(tok, prompt_messages(text), True)], cfg)[0]
+        new = whole_sentences(new)
         if not new:
             break  # nothing more to say; don't spin
         new_parts.append(new)

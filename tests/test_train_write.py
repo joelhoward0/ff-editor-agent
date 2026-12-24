@@ -30,3 +30,12 @@ def test_write_chapter_appends_until_target(tmp_path, monkeypatch):
     r = write.write_chapter(new, {"name": "x", "base_model": "b"}, words=100)
     assert not new.exists()
     assert r["sections"] == 0 and r["voice_delta"] is None
+
+
+def test_whole_sentences_drops_only_a_cut_off_ending():
+    from prose_forge.train.write import whole_sentences
+
+    assert whole_sentences('He reads.\n\n"She wants') == "He reads."
+    assert whole_sentences('"Go," he says. "Now." She') == '"Go," he says. "Now."'
+    for whole in ('"Go home."', "Ana: *yes*", "He leaves.\n\n* * *", "no stops here", ""):
+        assert whole_sentences(whole) == whole
