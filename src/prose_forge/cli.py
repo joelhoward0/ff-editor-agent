@@ -445,6 +445,18 @@ def train_write(
                       "(lower is closer; your held-out chapters score ~0.9)")
 
 
+@train_app.command("serve")
+def train_serve(
+    run: str = typer.Argument(..., help="Run config (YAML) whose adapter writes."),
+    port: int = typer.Option(8765, "--port"),
+) -> None:
+    """Serve `write` as an MCP server on 127.0.0.1, at a secret path, for a tunnel."""
+    from .train.serve import KEY_PATH, serve
+
+    console.print(f"http://127.0.0.1:{port}/<key>/mcp  (key: {KEY_PATH.resolve()})")
+    serve(run, port)
+
+
 @app.command()
 def status() -> None:
     """Config summary, asset freshness, active runs, last eval."""
