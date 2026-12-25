@@ -450,10 +450,10 @@ def train_serve(
     run: str = typer.Argument(..., help="Run config (YAML) whose adapter writes."),
     port: int = typer.Option(8765, "--port"),
 ) -> None:
-    """Serve `write` as an MCP server on 127.0.0.1, at a secret path, for a tunnel."""
+    """Serve `write` as an MCP server on 127.0.0.1, behind a key, for a tunnel."""
     from .train.serve import KEY_PATH, serve
 
-    console.print(f"http://127.0.0.1:{port}/<key>/mcp  (key: {KEY_PATH.resolve()})")
+    console.print(f"http://127.0.0.1:{port}/mcp  (bearer key: {KEY_PATH.resolve()})")
     serve(run, port)
 
 
