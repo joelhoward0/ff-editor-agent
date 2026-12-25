@@ -55,4 +55,7 @@ def load(base_model: str, adapter: str | None = None, train: bool = False):
         from peft import PeftModel
 
         model = PeftModel.from_pretrained(model, adapter, is_trainable=train)
+    # Loading leaves ~0.4 GB reserved but unused. On a nearly full card Windows pages GPU
+    # memory out instead of failing, and generation slows tenfold.
+    torch.cuda.empty_cache()
     return model, tok

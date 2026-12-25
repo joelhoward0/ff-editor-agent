@@ -29,7 +29,7 @@ def adapter_path(run: dict) -> str | None:
 def whole_sentences(new: str) -> str:
     """Drop a sentence the token cap cut off: the next section starts a new paragraph."""
     new = new.rstrip()
-    if not re.search(r"[\w,;:]$", new):
+    if re.search(r"""[.!?…—*_]["”’'*_)]*$""", new):
         return new
     done = re.match(r""".*[.!?…]["”’'*_)]*(?=\s)""", new, re.S)
     return done[0] if done else new

@@ -37,5 +37,6 @@ def test_whole_sentences_drops_only_a_cut_off_ending():
 
     assert whole_sentences('He reads.\n\n"She wants') == "He reads."
     assert whole_sentences('"Go," he says. "Now." She') == '"Go," he says. "Now."'
-    for whole in ('"Go home."', "Ana: *yes*", "He leaves.\n\n* * *", "no stops here", ""):
+    assert whole_sentences("He stops. I haven'") == "He stops."
+    for whole in ('"But—"', '"Go home."', "Ana: *yes*", "He leaves.\n\n* * *", "no stops here", ""):
         assert whole_sentences(whole) == whole
