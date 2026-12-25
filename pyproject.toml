@@ -21,6 +21,15 @@ dev = [
     "pytest>=8.0",
     "ruff>=0.6",
 ]
+# LoRA training (src/prose_forge/train/). Opt-in: uv sync --group train
+train = [
+    "torch>=2.5",
+    "transformers>=4.56",
+    "peft>=0.13",
+    "bitsandbytes>=0.45",
+    "datasets>=3.0",
+    "liger-kernel>=0.8.7",
+]
 
 [project.scripts]
 forge = "prose_forge.cli:app"

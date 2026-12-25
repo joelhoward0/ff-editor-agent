@@ -325,6 +325,138 @@ def eval_run(k: int = typer.Option(10, "--k", help="Paragraphs per side.")) -> N
         raise typer.Exit(EXIT_GATE_FAIL)
 
 
+train_app = typer.Typer(help="LoRA voice training (needs: uv sync --group train).")
+app.add_typer(train_app, name="train")
+
+
+@train_app.command("env")
+def train_env() -> None:
+    """Report Python, PyTorch, CUDA and GPU."""
+    from .train.env import report
+
+    info = report()
+    for key, value in info.items():
+        console.print(f"  {key}: {value}")
+    if not info["cuda"]:
+        console.print("[red]PyTorch does not see a CUDA GPU.[/red]")
+        raise typer.Exit(EXIT_GATE_FAIL)
+
+
+@train_app.command("smoke")
+def train_smoke(
+    model: str = typer.Option(None, "--model", help="HF model id (default: ~1.5B instruct)."),
+    tokens: int = typer.Option(50, "--tokens"),
+) -> None:
+    """Load a small instruct model on the GPU and generate a few tokens."""
+    from .train.env import SMOKE_MODEL, smoke
+
+    result = smoke(model or SMOKE_MODEL, tokens)
+    text = result.pop("text")
+    for key, value in result.items():
+        console.print(f"  {key}: {value}")
+    console.print(f"[dim]{text}[/dim]")
+
+
+@train_app.command("prep")
+def train_prep() -> None:
+    """Cut raw/ exports into single-author chapters in corpus/ (train.prep in config.yaml)."""
+    from .train.prep import prep
+
+    summary = prep()
+    console.print(f"  chapters written: {summary['chapters']}")
+    console.print(f"  sections excluded: {summary['excluded_sections']}")
+    for s in summary["stray_headings"]:
+        console.print(f"  [yellow]ignored heading[/yellow] {s}")
+
+
+@train_app.command("inventory")
+def train_inventory(
+    model: str = typer.Option(None, "--model", help="Tokenizer (default: smoke-test model)."),
+    write_split: bool = typer.Option(False, "--write-split", help="Save the split as approved."),
+) -> None:
+    """Count chapters, words, tokens and scenes; propose a split."""
+    import json
+
+    from .train.env import SMOKE_MODEL
+    from .train.inventory import INVENTORY_PATH, SPLIT_PATH, hf_token_counter, inventory
+
+    result = inventory(hf_token_counter(model or SMOKE_MODEL))
+    console.print_json(json.dumps(result))
+    console.print(f"[dim]per-chapter rows: {INVENTORY_PATH}[/dim]")
+    if write_split:
+        ids = {k: v["ids"] for k, v in result["split"].items()}
+        SPLIT_PATH.write_text(json.dumps(ids, indent=1))
+        console.print(f"split written: {SPLIT_PATH}")
+
+
+@train_app.command("dataset")
+def train_dataset(
+    context_words: int = typer.Option(800, "--context-words"),
+) -> None:
+    """Build data/sft_{train,val,test}.jsonl from data/split.json."""
+    from .train.dataset import build
+
+    for name, info in build(context_words).items():
+        console.print(f"  {name}: {info}")
+
+
+@train_app.command("eval")
+def train_eval(run: str = typer.Argument(..., help="Run config (YAML).")) -> None:
+    """Generate held-out continuations and score them with voice.py -> data/results.csv."""
+    from .train.evaluate import evaluate
+    from .train.model import load_run
+
+    for kind, row in evaluate(load_run(run)).items():
+        console.print(f"  {kind}: {row}")
+
+
+@train_app.command("fit")
+def train_fit(run: str = typer.Argument(..., help="Run config (YAML).")) -> None:
+    """QLoRA-train an adapter, then evaluate it -> adapters/<run>/, data/results.csv."""
+    from .train.lora import fit
+    from .train.model import load_run
+
+    for kind, row in fit(load_run(run)).items():
+        console.print(f"  {kind}: {row}")
+
+
+@train_app.command("write")
+def train_write(
+    run: str = typer.Argument(..., help="Run config (YAML) whose adapter writes."),
+    chapter: str = typer.Argument(..., help="Chapter .md, continued in place (created if new)."),
+    words: int = typer.Option(3000, "--words", "-w", help="How many new words to add."),
+) -> None:
+    """Continue a chapter in the trained voice, saving after every section."""
+    from .stats import word_count
+    from .train.model import load_run
+    from .train.write import write_chapter
+
+    def progress(section: int, so_far: int, text: str) -> None:
+        opening = text.strip().splitlines()[0][:70]
+        console.print(f"  [dim]section {section}[/dim]  +{word_count(text)} words "
+                      f"({so_far}/{words})  [italic]{opening}…[/italic]")
+
+    console.print(f"[bold]writing[/bold] ~{words} words into {chapter}")
+    r = write_chapter(chapter, load_run(run), words, on_section=progress)
+    console.print(f"[bold]done[/bold]  +{r['words_written']} words in {r['sections']} sections; "
+                  f"chapter is now {r['chapter_words']} words")
+    if r["voice_delta"] is not None:
+        console.print(f"  voice delta of the new text: {r['voice_delta']} "
+                      "(lower is closer; your held-out chapters score ~0.9)")
+
+
+@train_app.command("serve")
+def train_serve(
+    run: str = typer.Argument(..., help="Run config (YAML) whose adapter writes."),
+    port: int = typer.Option(8765, "--port"),
+) -> None:
+    """Serve `write` as an MCP server on 127.0.0.1, behind a key, for a tunnel."""
+    from .train.serve import KEY_PATH, serve
+
+    console.print(f"http://127.0.0.1:{port}/mcp  (bearer key: {KEY_PATH.resolve()})")
+    serve(run, port)
+
+
 @app.command()
 def status() -> None:
     """Config summary, asset freshness, active runs, last eval."""
